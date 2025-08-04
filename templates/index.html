@@ -1,0 +1,73 @@
+from flask import Flask, render_template, request, redirect, session, jsonify, url_for
+from werkzeug.security import generate_password_hash, check_password_hash
+
+app = Flask(__name__)
+app.secret_key = "super_secret_key"
+
+# Simple user store (in memory)
+users = {}
+
+# Bike faults dictionary
+bike_faults = {
+    "engine not starting": "Check battery charge and spark plug condition.",
+    "flat tire": "Inspect and replace or repair the inner tube.",
+    "battery dead": "Try jump-starting or replacing the battery.",
+    "brakes not working": "Check brake pads and brake fluid levels.",
+    "gear stuck": "Check clutch and gearbox.",
+    "bike stalling": "Check idle RPM and fuel flow.",
+    "oil leak": "Inspect the gasket and oil seals.",
+    "headlight not working": "Check the bulb and fuse.",
+    "clutch slipping": "Adjust the clutch cable or check clutch plates.",
+    # Add more faults if needed
+}
+
+@app.route("/")
+def home():
+    if "username" not in session:
+        return redirect("/login")
+    return render_template("index.html", username=session["username"])
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "POST":
+        username = request.form["username"]
+        password = request.form["password"]
+
+        if username in users and check_password_hash(users[username], password):
+            session["username"] = username
+            return redirect("/")
+        return "Invalid credentials", 401
+    return render_template("login.html")
+
+@app.route("/register", methods=["GET", "POST"])
+def register():
+    if request.method == "POST":
+        username = request.form["username"]
+        password = request.form["password"]
+
+        if username in users:
+            return "User already exists", 400
+
+        users[username] = generate_password_hash(password)
+        return redirect("/login")
+    return render_template("register.html")
+
+@app.route("/logout")
+def logout():
+    session.pop("username", None)
+    return redirect("/login")
+
+@app.route("/get-response", methods=["POST"])
+def get_response():
+    user_input = request.json.get("message", "").lower()
+    response = "Sorry, I don't recognize that issue."
+
+    for fault, solution in bike_faults.items():
+        if fault in user_input:
+            response = solution
+            break
+
+    return jsonify({"response": response})
+
+if __name__ == "__main__":
+    app.run(debug=True)
